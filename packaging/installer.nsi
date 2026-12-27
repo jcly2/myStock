@@ -20,7 +20,7 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Korean"
 
-VIProductVersion "0.2.0.0"
+VIProductVersion "0.3.0.0"
 VIAddVersionKey /LANG=1042 "ProductName" "myStock"
 VIAddVersionKey /LANG=1042 "FileDescription" "myStock 설치 프로그램"
 VIAddVersionKey /LANG=1042 "FileVersion" "${VERSION}"
@@ -75,6 +75,7 @@ Section "Uninstall"
     Delete "$LOCALAPPDATA\myStock\window.log"
     Delete "$LOCALAPPDATA\myStock\running.txt"
     Delete "$LOCALAPPDATA\myStock\updating"
+    Delete "$LOCALAPPDATA\myStock\dart_*"
     RMDir /r "$LOCALAPPDATA\myStock\webview"
     RMDir "$LOCALAPPDATA\myStock"
   keep:

@@ -7,7 +7,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
-from mystock import db
+from mystock import dart, db
 from mystock.indicators import add_indicators
 from mystock.screener import Filters, apply, build_table
 from mystock.source import FdrSource
@@ -95,6 +95,64 @@ def update_controls() -> None:
             st.warning(w)
         if r.failed:
             st.warning(f"{len(r.failed):,}종목은 받지 못했습니다. 다시 누르면 재시도합니다.")
+
+
+@st.cache_data(ttl=86400, show_spinner="사업보고서에서 ROE를 계산하는 중입니다...")
+def load_roe(code: str, _key: str) -> dict[int, float | None]:
+    return dart.roe_history(code, _key)
+
+
+def dart_key_form() -> None:
+    saved = dart.load_key()
+    with st.expander("OpenDART 인증키" + (" (저장됨)" if saved else " 입력"), expanded=False):
+        st.caption("연도별 ROE에 씁니다. [OpenDART](https://opendart.fss.or.kr)에서 무료로 발급받을 수 있고, "
+                   "키는 이 PC에만 저장됩니다.")
+        with st.form("dart_key", border=False, clear_on_submit=True):
+            key = st.text_input("인증키 (40자리)", type="password")
+            if st.form_submit_button("저장"):
+                try:
+                    dart.save_key(key)
+                except dart.DartError as e:
+                    st.error(str(e))
+                else:
+                    st.rerun()
+
+
+def roe_chart(roe: dict[int, float | None]) -> go.Figure:
+    years = [str(y) for y in roe]
+    values = list(roe.values())
+    fig = go.Figure(go.Bar(
+        x=years, y=[0 if v is None else v for v in values],
+        text=["-" if v is None else f"{v:.1f}%" for v in values],
+        textposition="outside", cliponaxis=False,
+        marker_color=[DOWN if v is not None and v < 0 else "#3aa76d" for v in values],
+        hovertemplate="%{x}년 %{text}<extra></extra>"))
+    known = [v for v in values if v is not None] or [0]
+    top, bottom = max(max(known), 0), min(min(known), 0)
+    pad = max(top - bottom, 1) * 0.2
+    fig.update_yaxes(range=[bottom - (pad if bottom < 0 else 0), top + pad], visible=False)
+    fig.update_xaxes(type="category")
+    fig.update_layout(height=190, margin=dict(l=10, r=10, t=10, b=10))
+    return fig
+
+
+def roe_section(code: str) -> None:
+    st.markdown("**최근 10년 ROE**")
+    key = dart.load_key()
+    if not key:
+        st.info("왼쪽 'OpenDART 인증키 입력'에 무료 인증키를 넣으면 표시됩니다.")
+        return
+    try:
+        roe = load_roe(code, key)
+    except dart.DartError as e:
+        st.warning(str(e))
+        return
+    except Exception as e:
+        st.warning(f"ROE를 계산하지 못했습니다: {type(e).__name__}")
+        return
+    st.plotly_chart(roe_chart(roe), key="roe", config={"displayModeBar": False})
+    st.caption("사업보고서의 지배주주 순이익 ÷ 평균 자본 (OpenDART). '-'는 자료가 없거나 자본잠식인 해입니다. "
+               "위쪽 ROE는 네이버 값이라 기준이 달라 차이가 날 수 있습니다.")
 
 
 def apply_preset() -> None:
@@ -209,7 +267,10 @@ def detail(row: pd.Series, version: float) -> None:
         col.metric(label, "-" if pd.isna(value) else fmt.format(value))
     span = st.radio("기간", ["3개월", "6개월", "1년", "3년"], index=2, horizontal=True)
     days = {"3개월": 60, "6개월": 120, "1년": 250, "3년": 750}[span]
+    roe_area = st.container()  # 자리는 기간 바로 아래, 조회는 차트를 그린 뒤에 한다
     st.plotly_chart(price_chart(load_prices(row["code"], version), days), key="chart")
+    with roe_area:
+        roe_section(row["code"])
     if st.toggle("기관·외국인 순매매 보기 (네이버에서 조회)"):
         try:
             inv = load_investors(row["code"])
@@ -244,6 +305,7 @@ def main() -> None:
     with st.sidebar:
         st.header("데이터")
         update_controls()
+        dart_key_form()
     filters = sidebar()
     result = apply(table, filters)
     st.caption(f"기준일 {table['date'].max():%Y-%m-%d} · 전체 {len(table):,}종목 중 {len(result):,}종목 · "

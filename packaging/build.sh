@@ -3,7 +3,7 @@
 #   sudo apt install gcc-mingw-w64-x86-64 nsis    그리고 uv 설치
 #   bash packaging/build.sh
 set -euo pipefail
-VERSION=0.2.0
+VERSION=0.3.0
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(dirname "$HERE")
 BUILD=${BUILD:-/tmp/mystock-build}; OUT=${OUT:-$ROOT/dist}
 STAGE=$BUILD/stage
