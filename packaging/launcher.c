@@ -14,6 +14,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
     *wcsrchr(dir, L'\\') = 0;
     _snwprintf(cmd, 16383, L"\"%ls\\python\\pythonw.exe\" -s -E \"%ls\\app\\launch.py\" %ls", dir, dir, args);
 
+    AllowSetForegroundWindow(ASFW_ANY); /* 이미 켜진 창을 앞으로 가져올 수 있게 한다 */
     STARTUPINFOW si = { sizeof si };
     PROCESS_INFORMATION pi;
     if (!CreateProcessW(NULL, cmd, NULL, NULL, FALSE, 0, NULL, dir, &si, &pi))
@@ -25,7 +26,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR args, int show) {
         DWORD code = 0;
         if (WaitForSingleObject(pi.hProcess, 15000) == WAIT_OBJECT_0
             && GetExitCodeProcess(pi.hProcess, &code) && code != 0)
-            fail(L"시작하지 못했습니다.\n%LOCALAPPDATA%\\myStock\\mystock.log 파일을 확인해 주세요.");
+            fail(L"시작하지 못했습니다.\n%LOCALAPPDATA%\\myStock 폴더의 window.log와 mystock.log를 확인해 주세요.");
     }
     CloseHandle(pi.hProcess);
     return 0;

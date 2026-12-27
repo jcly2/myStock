@@ -1,9 +1,6 @@
 """스크리너 화면: streamlit run app.py"""
 from __future__ import annotations
 
-import os
-import threading
-
 import duckdb
 import pandas as pd
 import plotly.graph_objects as go
@@ -98,13 +95,6 @@ def update_controls() -> None:
             st.warning(w)
         if r.failed:
             st.warning(f"{len(r.failed):,}종목은 받지 못했습니다. 다시 누르면 재시도합니다.")
-
-
-def quit_button() -> None:
-    if os.environ.get("MYSTOCK_DESKTOP") and st.button("프로그램 종료"):
-        st.info("종료했습니다. 이 탭을 닫아도 됩니다.")
-        threading.Timer(1.0, os._exit, args=(0,)).start()
-        st.stop()
 
 
 def apply_preset() -> None:
@@ -240,7 +230,6 @@ def main() -> None:
     if not db.DB_PATH.exists():
         st.info("아직 데이터가 없습니다. 받을 범위를 고르고 '데이터 업데이트'를 누르세요.")
         update_controls()
-        quit_button()
         return
     version = db_version()
     try:
@@ -256,8 +245,6 @@ def main() -> None:
         st.header("데이터")
         update_controls()
     filters = sidebar()
-    with st.sidebar:
-        quit_button()
     result = apply(table, filters)
     st.caption(f"기준일 {table['date'].max():%Y-%m-%d} · 전체 {len(table):,}종목 중 {len(result):,}종목 · "
                "PER·PBR·ROE는 수집 시점의 값 · 조건 검색 결과이며 매수 추천이 아닙니다")

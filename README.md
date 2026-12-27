@@ -10,7 +10,8 @@ FinanceDataReader를 쓰므로 증권사 계좌나 API 키가 필요 없습니�
 ```powershell
 uv sync
 uv run python -m mystock sync --top 200   # 시가총액 상위 200종목으로 시험
-uv run streamlit run app.py               # 화면 열기
+uv run streamlit run app.py               # 개발용: 브라우저로 열기
+uv run python launch.py                   # 전용 창으로 열기
 ```
 
 uv 없이 pip로 설치할 때 (Python 3.11 이상):
@@ -27,11 +28,12 @@ streamlit run app.py
 
 `dist/myStock-Setup.exe` 하나만 전달하면 됩니다. 64비트 Windows용이고, 받는 사람은 Python이나 관리자 권한이 필요 없습니다.
 
-1. 설치 후 바탕화면의 myStock을 실행하면 브라우저에 화면이 열립니다.
+1. 설치 후 바탕화면의 myStock을 실행하면 전용 창이 열립니다.
 2. '데이터 업데이트'를 눌러 데이터를 받습니다.
-3. 다 쓰면 왼쪽 아래의 '프로그램 종료'를 누릅니다. 브라우저 탭만 닫으면 프로그램은 계속 켜져 있습니다.
+3. 창을 닫으면 프로그램도 끝납니다.
 
-- 데이터와 로그: `%LOCALAPPDATA%\myStock` (오류가 나면 `mystock.log` 확인)
+- 데이터와 로그: `%LOCALAPPDATA%\myStock` (오류가 나면 `mystock.log`와 `window.log` 확인)
+- 화면 표시에 Microsoft Edge WebView2 런타임을 씁니다. Windows 11에는 기본으로 있고, 없으면 실행할 때 다운로드 페이지를 안내합니다.
 - 코드 서명이 없어 처음 실행할 때 Windows SmartScreen 경고가 나올 수 있습니다.
 - 코드를 고친 뒤 다시 만들기: Ubuntu 또는 WSL에서 `bash packaging/build.sh`
 
@@ -59,7 +61,7 @@ streamlit run app.py
 | `mystock/screener.py` | 조건 필터. 새 조건은 여기에 추가 |
 | `mystock/updater.py` | 화면을 막지 않는 갱신 작업 |
 | `app.py` | Streamlit 화면 |
-| `launch.py` | 설치판 실행기 |
+| `launch.py` | 설치판 실행기. 화면 서버를 켜고 전용 창에 표시 |
 | `packaging/` | 설치 파일 빌드 |
 
 데이터는 `data/mystock.duckdb`에 저장됩니다.

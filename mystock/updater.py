@@ -66,6 +66,9 @@ class BackgroundUpdate:
         self.done = self.total = 0
         self.result = self.error = None
         self._cancel.clear()
+        self._flag = db.DB_PATH.parent / "updating"
+        self._flag.parent.mkdir(parents=True, exist_ok=True)
+        self._flag.touch()  # 전용 창이 닫기 전에 확인하는 표시
         threading.Thread(target=self._run, kwargs=options, daemon=True).start()
         return True
 
@@ -91,4 +94,5 @@ class BackgroundUpdate:
             traceback.print_exc()  # 설치판에서는 mystock.log에 남는다
             self.error = str(e) or type(e).__name__
         finally:
+            self._flag.unlink(missing_ok=True)
             self.running = False

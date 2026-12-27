@@ -1,3 +1,5 @@
+import time
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -7,7 +9,7 @@ from mystock.collector import sync
 from mystock.indicators import latest_metrics, rsi
 from mystock.screener import Filters, apply, build_table
 from mystock.source import fill_halted
-from mystock.updater import update
+from mystock.updater import BackgroundUpdate, update
 
 DATES = pd.bdate_range("2025-01-02", periods=300)
 
@@ -195,3 +197,18 @@ def test_failed_first_update_creates_no_database(tmp_path):
     with pytest.raises(ConnectionError):
         update(src, tmp_path / "m.duckdb", delay=0)
     assert not (tmp_path / "m.duckdb").exists()
+
+
+def test_background_update_marks_running(tmp_path, monkeypatch):
+    """전용 창은 이 표시를 보고 닫기 전에 확인한다."""
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "m.duckdb")
+    src = FakeSource(300)
+    seen = []
+    prices = src.daily_prices
+    src.daily_prices = lambda code: seen.append((tmp_path / "updating").exists()) or prices(code)
+    job = BackgroundUpdate()
+    assert job.start(source=src, delay=0)
+    while job.running:
+        time.sleep(0.01)
+    assert job.error is None and seen and all(seen)
+    assert not (tmp_path / "updating").exists()
