@@ -7,7 +7,7 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
-from mystock import dart, db
+from mystock import dart, db, settings
 from mystock.indicators import add_indicators
 from mystock.screener import Filters, apply, build_table
 from mystock.source import FdrSource
@@ -98,15 +98,19 @@ def update_controls() -> None:
 
 
 @st.cache_data(ttl=86400, show_spinner="사업보고서에서 ROE를 계산하는 중입니다...")
-def load_roe(code: str, _key: str) -> dict[int, float | None]:
+def load_dart_roe(code: str, _key: str) -> dict[int, float | None]:
     return dart.roe_history(code, _key)
 
 
-def dart_key_form() -> None:
-    saved = dart.load_key()
-    with st.expander("OpenDART 인증키" + (" (저장됨)" if saved else " 입력"), expanded=False):
-        st.caption("연도별 ROE에 씁니다. [OpenDART](https://opendart.fss.or.kr)에서 무료로 발급받을 수 있고, "
-                   "키는 이 PC에만 저장됩니다.")
+@st.cache_data(ttl=86400, show_spinner="네이버에서 ROE를 불러오는 중입니다...")
+def load_naver_roe(code: str) -> dict[int, float | None]:
+    return FdrSource().roe_history(code)
+
+
+def dart_key_form(saved: bool) -> None:
+    with st.expander("OpenDART 인증키 바꾸기" if saved else "OpenDART 인증키 입력", expanded=not saved):
+        st.caption("[OpenDART](https://opendart.fss.or.kr)에서 무료로 발급받을 수 있고, 키는 이 PC에만 저장됩니다. "
+                   "키가 없으면 위에서 네이버를 고르세요.")
         with st.form("dart_key", border=False, clear_on_submit=True):
             key = st.text_input("인증키 (40자리)", type="password")
             if st.form_submit_button("저장"):
@@ -136,23 +140,36 @@ def roe_chart(roe: dict[int, float | None]) -> go.Figure:
     return fig
 
 
+ROE_SOURCES = {"naver": "네이버 (바로 보기, 최근 몇 년)", "dart": "OpenDART (10년, 무료 인증키 필요)"}
+
+
 def roe_section(code: str) -> None:
-    st.markdown("**최근 10년 ROE**")
     key = dart.load_key()
-    if not key:
-        st.info("왼쪽 'OpenDART 인증키 입력'에 무료 인증키를 넣으면 표시됩니다.")
-        return
+    if "roe_source" not in st.session_state:
+        saved = settings.load().get("roe_source")
+        st.session_state.roe_source = saved if saved in ROE_SOURCES else ("dart" if key else "naver")
+    source = st.radio("연도별 ROE", list(ROE_SOURCES), format_func=ROE_SOURCES.get, horizontal=True,
+                      key="roe_source",
+                      on_change=lambda: settings.save(roe_source=st.session_state.roe_source))
+    if source == "dart":
+        dart_key_form(bool(key))
+        if not key:
+            return
     try:
-        roe = load_roe(code, key)
+        roe = load_dart_roe(code, key) if source == "dart" else load_naver_roe(code)
     except dart.DartError as e:
         st.warning(str(e))
         return
     except Exception as e:
-        st.warning(f"ROE를 계산하지 못했습니다: {type(e).__name__}")
+        st.warning(f"ROE를 불러오지 못했습니다: {type(e).__name__}")
+        return
+    if not roe:
+        st.info("네이버에 이 종목의 연간 ROE가 없습니다.")
         return
     st.plotly_chart(roe_chart(roe), key="roe", config={"displayModeBar": False})
-    st.caption("사업보고서의 지배주주 순이익 ÷ 평균 자본 (OpenDART). '-'는 자료가 없거나 자본잠식인 해입니다. "
-               "위쪽 ROE는 네이버 값이라 기준이 달라 차이가 날 수 있습니다.")
+    st.caption("사업보고서의 지배주주 순이익 ÷ 평균 자본 (OpenDART). '-'는 자료가 없거나 자본잠식인 해입니다."
+               if source == "dart" else
+               "네이버 금융의 연간 실적. 증권사 추정치는 뺐습니다. '-'는 자료가 없는 해입니다.")
 
 
 def apply_preset() -> None:
@@ -305,7 +322,6 @@ def main() -> None:
     with st.sidebar:
         st.header("데이터")
         update_controls()
-        dart_key_form()
     filters = sidebar()
     result = apply(table, filters)
     st.caption(f"기준일 {table['date'].max():%Y-%m-%d} · 전체 {len(table):,}종목 중 {len(result):,}종목 · "

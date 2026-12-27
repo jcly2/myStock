@@ -1,6 +1,6 @@
 [project]
 name = "mystock"
-version = "0.3.0"
+version = "0.4.0"
 description = "국내주식 데이터 수집기와 스크리너"
 requires-python = ">=3.11"
 dependencies = [

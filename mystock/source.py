@@ -13,6 +13,7 @@ KRX_HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
     "Referer": "https://data.krx.co.kr/contents/MDC/MDI/outerLoader/index.cmd",
 }
+SETTLE_DAYS = 90  # 결산 후 사업보고서가 나오기까지의 기간
 PRICE_COLUMNS = ["date", "open", "high", "low", "close", "volume"]
 
 
@@ -121,3 +122,21 @@ class FdrSource:
         from FinanceDataReader.naver import snap
 
         return snap.investors(code, count=count)
+
+    def roe_history(self, code: str, today: pd.Timestamp | None = None) -> dict[int, float | None]:
+        """네이버 금융의 연간 ROE(%). 최근 몇 년만 제공되고 인증키가 필요 없다."""
+        from FinanceDataReader.naver import snap
+
+        # 우선주는 회사가 같으므로 보통주로 조회한다
+        table = snap.finstate_summary(code[:5] + "0")
+        if table is None:
+            return {}
+        columns = [c for c in table.columns if str(c).replace(" ", "").upper().startswith("ROE")]
+        if not columns:
+            return {}
+        values = pd.to_numeric(table[columns[0]], errors="coerce")
+        # 표에는 증권사 추정치도 섞여 있다. 실적이 확정됐을 만큼 지난 결산만 남긴다.
+        cutoff = (today or pd.Timestamp.now()) - pd.Timedelta(days=SETTLE_DAYS)
+        values = values[values.index.notna() & (values.index + pd.offsets.MonthEnd(0) <= cutoff)]
+        roe = {int(d.year): (None if pd.isna(v) else float(v)) for d, v in values.sort_index().items()}
+        return roe if any(v is not None for v in roe.values()) else {}

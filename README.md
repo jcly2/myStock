@@ -1,7 +1,7 @@
 # myStock
 
 국내주식(코스피·코스닥) 일봉을 모아 조건에 맞는 종목을 찾는 프로그램입니다.
-FinanceDataReader를 쓰므로 증권사 계좌가 필요 없습니다. 연도별 ROE를 볼 때만 무료 OpenDART 키가 필요합니다.
+FinanceDataReader를 쓰므로 증권사 계좌가 필요 없습니다. 10년치 ROE를 볼 때만 무료 OpenDART 키가 필요합니다.
 
 ## 시작하기
 
@@ -60,6 +60,7 @@ streamlit run app.py
 | `mystock/indicators.py` | 이동평균, RSI, 수익률 |
 | `mystock/screener.py` | 조건 필터. 새 조건은 여기에 추가 |
 | `mystock/dart.py` | OpenDART 사업보고서로 연도별 ROE 계산 |
+| `mystock/settings.py` | 화면에서 고른 설정 저장 |
 | `mystock/updater.py` | 화면을 막지 않는 갱신 작업 |
 | `app.py` | Streamlit 화면 |
 | `launch.py` | 설치판 실행기. 화면 서버를 켜고 전용 창에 표시 |
@@ -67,12 +68,18 @@ streamlit run app.py
 
 데이터는 `data/mystock.duckdb`에 저장됩니다.
 
-## 최근 10년 ROE
+## 연도별 ROE
 
-[OpenDART](https://opendart.fss.or.kr)에서 무료 인증키를 받아 화면 왼쪽 'OpenDART 인증키'에 넣으면 종목별로 표시됩니다.
+종목 화면의 기간 아래에서 자료를 고릅니다. 고른 값은 다음 실행에도 유지됩니다.
 
-- 키는 데이터 폴더의 `dart_key.txt`에 저장되고 Git과 설치 파일에는 들어가지 않습니다. 배포받은 사람은 각자 키를 받아야 합니다.
-- 지배주주 순이익 ÷ 지배주주 자본의 기초·기말 평균입니다. 연결재무제표가 없으면 별도 기준으로 계산합니다.
+| 자료 | 기간 | 준비 |
+|---|---|---|
+| 네이버 (기본값) | 최근 몇 년 | 없음 |
+| OpenDART | 10년 | [OpenDART](https://opendart.fss.or.kr) 무료 인증키 |
+
+- 네이버 값에서는 증권사 추정치를 빼고, 결산 후 90일이 지난 해만 보여 줍니다.
+- OpenDART 값은 지배주주 순이익 ÷ 지배주주 자본의 기초·기말 평균입니다. 연결재무제표가 없으면 별도 기준으로 계산합니다.
+- 인증키는 데이터 폴더의 `dart_key.txt`에 저장되고 Git과 설치 파일에는 들어가지 않습니다.
 
 ## 알아둘 점
 
